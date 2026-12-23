@@ -24,7 +24,9 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "README.ru.md",
     "ROADMAP.md",
+    "docs",
     "test"
   ],
   "scripts": {

@@ -1,5 +1,7 @@
 # Graphify (DeepSeek Harness bundle)
 
+English | [Русский](README.ru.md)
+
 A knowledge-graph plugin for a project's files, symbols, and links. It adds **Graphify** to the global panel list in the left sidebar and a main-column page for choosing a workspace, building the graph, exploring a compact interactive preview, and opening the generated artifacts.
 
 Graph building is local: text parsing, reference extraction, clustering, layout, Git inspection, and output writing run on this machine. The only model-using action is the optional **Summarize with AI** / `enrich`, which sends bounded cluster excerpts to the DSH default model. Normal builds, searches, Git queries, commands, and watcher rebuilds make no model or network calls.
