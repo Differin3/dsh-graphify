@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Graphify",
+    "description": "Builds a knowledge graph from a project's code, configuration, and documents and opens it from the left sidebar. The panel shows files, symbols, edges, clusters, and god nodes, and can build or refresh the graph. Each build writes graphify-out/graph.html (self-contained interactive graph), graphify-out/obsidian/ (Obsidian vault with notes and a canvas), graphify-out/wiki/ (cluster articles and an index), graphify-out/graph.json, and graphify-out/GRAPH_REPORT.md. The agent tool graphify can build, query, explain, and find paths through the same graph. Clustering and call/reference edges are local heuristics, not LLM analysis; no project data leaves the machine. Rebuilding replaces graphify-out/."
+  }
+}

@@ -1,0 +1,16 @@
+- insert:
+    - id: graphify
+      name: '@local/dsh-graphify'
+      config:
+        # Default project shown before the user picks another workspace in the panel.
+        # Empty means the first registered DSH workspace, then the current directory.
+        projectDir: ''
+        # Build limits. Large projects are truncated deterministically and reported in graph.json.
+        maxFiles: 1500
+        maxFileBytes: 1048576
+        maxSymbols: 2200
+        maxSymbolsPerFile: 80
+        maxEdges: 16000
+        # auto tries reference-based communities and falls back to directory clusters.
+        clusterMode: auto
+        clusterThreshold: 28

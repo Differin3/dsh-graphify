@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Graphify">
+  <path d="M10.5 11.2 18 17.6M25.8 10.4 18 17.6M18 17.6v9.2M11.4 26.8h13.2" fill="none" stroke="#6b7d8f" stroke-width="1.9" stroke-linecap="round"/>
+  <circle cx="9.8" cy="10.4" r="4.6" fill="#4f8ef7"/>
+  <circle cx="26.4" cy="9.6" r="4.1" fill="#3d9970"/>
+  <circle cx="18" cy="18" r="4.7" fill="#d4a017"/>
+  <circle cx="10.8" cy="27.4" r="4.2" fill="#b07cc6"/>
+  <circle cx="25.8" cy="27.4" r="4.2" fill="#e07a5f"/>
+</svg>
