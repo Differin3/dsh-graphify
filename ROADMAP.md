@@ -35,7 +35,7 @@ This is a working list of improvements, roughly in priority order. Nothing here 
 - [ ] Additional graph formats: GraphML, SVG/PNG, Mermaid, and Neo4j Cypher.
 - [ ] A small read-only HTTP/MCP query server over `graph.json`.
 - [ ] A configurable output language (English/Russian) for reports, wiki, and Obsidian notes.
-- [ ] Screenshots and a short walkthrough in the README; a recorded demo for the store page.
+- [x] Screenshots in the README. A recorded demo for the store page is still open.
 - [ ] Optional container packaging for repeatable CI builds.
 
 ## 5. Panel and accessibility polish

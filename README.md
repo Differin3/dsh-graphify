@@ -4,6 +4,18 @@ A knowledge-graph plugin for a project's files, symbols, and links. It adds **Gr
 
 Graph building is local: text parsing, reference extraction, clustering, layout, Git inspection, and output writing run on this machine. The only model-using action is the optional **Summarize with AI** / `enrich`, which sends bounded cluster excerpts to the DSH default model. Normal builds, searches, Git queries, commands, and watcher rebuilds make no model or network calls.
 
+## Screenshots
+
+**Graphify panel in DeepSeek Harness** — workspace, persisted settings, summary cards, and the live graph preview.
+
+![Graphify panel](docs/screenshots/graphify-panel.png)
+
+**Standalone `graph.html`** — the self-contained interactive graph with search, node-type filters, cluster visibility, and pan/zoom.
+
+![Standalone interactive graph](docs/screenshots/graphify-graph.png)
+
+The panel UI follows the active DSH locale; the capture above shows the Russian locale.
+
 ## Where to find it
 
 After installing and enabling the bundle, open **Graphify** from the global panel list in the left sidebar. The page offers:
