@@ -275,6 +275,13 @@ function renderObsidianClusterNote(cluster, graph, indexes, paths, clusters) {
   lines.push('')
   lines.push('*Cluster ' + cluster.id + ' · ' + String(cluster.fileCount) + ' files · ' + String(cluster.symbolCount) + ' symbols · ' + String(cluster.externalConnections ?? 0) + ' external connections*')
   lines.push('')
+  if (typeof cluster.summary === 'string' && cluster.summary.length > 0) {
+    lines.push('## Summary')
+    lines.push('')
+    lines.push(mdText(cluster.summary, 1200))
+    if (cluster.summaryModel) lines.push('', '*Generated with ' + mdText(cluster.summaryProvider + '/' + cluster.summaryModel) + '; verify against sources.*')
+    lines.push('')
+  }
   lines.push('Back to [[Graphify]]')
   lines.push('')
   lines.push('## Files')
@@ -325,6 +332,10 @@ function renderObsidianIndex(graph, clusters, paths) {
   lines.push('')
   lines.push('Generated ' + formatDate(graph.stats.generatedAt) + ' · ' + String(graph.stats.files) + ' files · ' + String(graph.stats.symbols) + ' symbols · ' + String(graph.stats.edges) + ' edges · ' + String(graph.stats.clusters) + ' clusters')
   lines.push('')
+  if (graph.git !== null && graph.git !== undefined && graph.git.available === true) {
+    lines.push('Git: branch `' + mdText(graph.git.branch) + '` · HEAD `' + mdText(graph.git.head || 'none') + '` · ' + String(graph.git.changes?.length ?? 0) + ' uncommitted change(s)')
+    lines.push('')
+  }
   lines.push('## Start here')
   lines.push('')
   for (const cluster of clusters) {
@@ -346,6 +357,15 @@ function renderObsidianIndex(graph, clusters, paths) {
     lines.push('## Suggested questions')
     lines.push('')
     for (const question of graph.suggestedQuestions) lines.push('- ' + mdText(question))
+    lines.push('')
+  }
+  if (graph.git !== null && graph.git !== undefined && graph.git.available === true && (graph.git.changes ?? []).length > 0) {
+    lines.push('## Git changes')
+    lines.push('')
+    for (const change of graph.git.changes.slice(0, 20)) {
+      lines.push('- `' + mdText(change.status) + '` ' + mdCode(change.path) + (change.cluster ? ' — cluster ' + mdText(change.cluster) : ''))
+    }
+    if (graph.git.changes.length > 20) lines.push('- … ' + String(graph.git.changes.length - 20) + ' more')
     lines.push('')
   }
   lines.push('## Outputs')
@@ -496,6 +516,13 @@ function wikiClusterPage(cluster, graph, indexes) {
   lines.push('')
   lines.push('[Back to wiki index](../index.md) · [God nodes](../god-nodes.md)')
   lines.push('')
+  if (typeof cluster.summary === 'string' && cluster.summary.length > 0) {
+    lines.push('## Summary')
+    lines.push('')
+    lines.push(mdText(cluster.summary, 1200))
+    if (cluster.summaryModel) lines.push('', '*Generated with ' + mdText(cluster.summaryProvider + '/' + cluster.summaryModel) + '; verify against the linked sources.*')
+    lines.push('')
+  }
   lines.push('## Overview')
   lines.push('')
   lines.push('This cluster covers ' + String(cluster.fileCount) + ' files and ' + String(cluster.symbolCount) + ' extracted symbols' + (cluster.externalConnections ? ', with ' + String(cluster.externalConnections) + ' connections leaving the cluster.' : '.'))
@@ -556,6 +583,12 @@ function wikiIndexPage(graph, clusters) {
   lines.push('| ---: | ---: | ---: | ---: |')
   lines.push('| ' + String(graph.stats.files) + ' | ' + String(graph.stats.symbols) + ' | ' + String(graph.stats.edges) + ' | ' + String(graph.stats.clusters) + ' |')
   lines.push('')
+  if (graph.git !== null && graph.git !== undefined && graph.git.available === true) {
+    lines.push('## Git')
+    lines.push('')
+    lines.push('Branch `' + mdText(graph.git.branch) + '` · HEAD `' + mdText(graph.git.head || 'none') + '` · ' + String(graph.git.changes?.length ?? 0) + ' uncommitted change(s).')
+    lines.push('')
+  }
   lines.push('## Clusters')
   lines.push('')
   lines.push('| Cluster | Files | Symbols | Bridges | Wiki article |')
@@ -564,6 +597,19 @@ function wikiIndexPage(graph, clusters) {
     lines.push('| ' + mdText(cluster.name) + ' | ' + String(cluster.fileCount) + ' | ' + String(cluster.symbolCount) + ' | ' + String(cluster.externalConnections ?? 0) + ' | ' + mdLink('Open', clusterWikiFile(cluster)) + ' |')
   }
   lines.push('')
+  const summarized = clusters.filter((cluster) => typeof cluster.summary === 'string' && cluster.summary.length > 0)
+  if (summarized.length > 0) {
+    lines.push('## Cluster summaries')
+    lines.push('')
+    for (const cluster of summarized) {
+      lines.push('### ' + mdText(cluster.name))
+      lines.push('')
+      lines.push(mdText(cluster.summary, 1200))
+      lines.push('')
+      lines.push('[Read the cluster article](' + encodeRelativeUrl(clusterWikiFile(cluster)) + ')')
+      lines.push('')
+    }
+  }
   if ((graph.godNodes ?? []).length > 0) {
     lines.push('## God nodes')
     lines.push('')
@@ -600,7 +646,7 @@ function wikiIndexPage(graph, clusters) {
   lines.push('')
   lines.push('## Method and limitations')
   lines.push('')
-  lines.push('Files and symbols are extracted locally with language-aware text parsing. Includes, imports, Markdown links, literal file mentions, and symbol mentions are extracted or inferred from the text; call edges are inferred from identifiers followed by parentheses inside a symbol body. Clusters are reference communities when a stable split exists, otherwise directory groups. Binary files, images, and PDFs are listed as nodes but their contents are not semantically parsed. The wiki is not an LLM summary: verify edge claims against the source links.')
+  lines.push('Files and symbols are extracted locally with language-aware text parsing. Includes, imports, Markdown links, literal file mentions, and symbol mentions are extracted or inferred from the text; call edges are inferred from identifiers followed by parentheses inside a symbol body. Clusters are reference communities when a stable split exists, otherwise directory groups. Images are listed as nodes but not parsed; PDF text is extracted best-effort from literal/Flate content streams, so scanned or encrypted PDFs may be empty. Cluster summaries marked as generated by a model are optional and must be verified; the rest of the wiki is computed locally. Verify edge claims against the source links.')
   lines.push('')
   return lines.join('\n')
 }
@@ -630,12 +676,16 @@ function wikiGodNodesPage(graph) {
 
 function renderReport(graph) {
   const skipped = graph.stats.skipped ?? {}
+  const llmInfo = graph.semantic !== null && typeof graph.semantic === 'object' && graph.semantic.llm !== null && typeof graph.semantic.llm === 'object' ? graph.semantic.llm : null
   const provenance = {}
   for (const edge of graph.edges ?? []) provenance[edge.provenance ?? 'EXTRACTED'] = (provenance[edge.provenance ?? 'EXTRACTED'] ?? 0) + 1
   const lines = []
   lines.push('# ' + mdText(graph.project.name) + ' — Graphify report')
   lines.push('')
-  lines.push('Generated ' + formatDate(graph.stats.generatedAt) + ' in ' + String(graph.stats.durationMs) + ' ms. Everything in this report was computed locally from project files; no model or network requests were made.')
+  lines.push('Generated ' + formatDate(graph.stats.generatedAt) + ' in ' + String(graph.stats.durationMs) + ' ms. '
+    + (llmInfo !== null
+      ? 'Graph structure was computed locally; optional cluster summaries were generated with ' + mdText(llmInfo.provider + '/' + llmInfo.model) + ' at ' + formatDate(llmInfo.generatedAt) + '.'
+      : 'Everything in this report was computed locally from project files; no model or network requests were made.'))
   lines.push('')
   lines.push('## At a glance')
   lines.push('')
@@ -648,6 +698,13 @@ function renderReport(graph) {
   lines.push('| Clusters | ' + String(graph.stats.clusters) + ' |')
   lines.push('| Cluster method | ' + mdTableCell(graph.stats.clusterMethod) + ' |')
   lines.push('| Unresolved imports/includes | ' + String(graph.stats.unresolvedImports ?? 0) + ' |')
+  if (graph.git !== null && graph.git !== undefined && graph.git.available === true) {
+    lines.push('| Git branch | ' + mdCode(graph.git.branch) + ' |')
+    lines.push('| Uncommitted changes | ' + String(graph.git.changes?.length ?? 0) + ' |')
+  }
+  if (llmInfo !== null) {
+    lines.push('| LLM cluster summaries | ' + String(llmInfo.enrichedCount ?? 0) + ' via ' + mdTableCell(llmInfo.provider + '/' + llmInfo.model) + ' |')
+  }
   lines.push('')
   lines.push('## Outputs')
   lines.push('')
@@ -676,6 +733,43 @@ function renderReport(graph) {
     lines.push('| ' + mdText(cluster.name) + ' | ' + String(cluster.fileCount) + ' | ' + String(cluster.symbolCount) + ' | ' + String(cluster.externalConnections ?? 0) + ' |')
   }
   lines.push('')
+  if (graph.git !== null && graph.git !== undefined && graph.git.available === true) {
+    lines.push('## Git')
+    lines.push('')
+    lines.push('Branch `' + mdText(graph.git.branch) + '` · HEAD `' + mdText(graph.git.head || 'none') + '`')
+    lines.push('')
+    if ((graph.git.changes ?? []).length > 0) {
+      lines.push('| Status | File | Cluster | In graph |')
+      lines.push('| --- | --- | --- | --- |')
+      for (const change of graph.git.changes.slice(0, 30)) {
+        lines.push('| ' + mdTableCell(change.status) + ' | ' + mdCode(change.path) + ' | ' + mdText(change.cluster ?? '') + ' | ' + (change.nodeId !== null ? 'yes' : 'no') + ' |')
+      }
+      if (graph.git.changes.length > 30) lines.push('', '… ' + String(graph.git.changes.length - 30) + ' more changed files')
+    } else {
+      lines.push('No uncommitted changes.')
+    }
+    lines.push('')
+    if ((graph.git.recentCommits ?? []).length > 0) {
+      lines.push('Recent commits:')
+      lines.push('')
+      for (const commit of graph.git.recentCommits.slice(0, 10)) {
+        lines.push('- `' + mdText(commit.hash) + '` ' + mdText(commit.date) + ' — ' + mdText(commit.subject) + ' (' + mdText(commit.author) + ')')
+      }
+      lines.push('')
+    }
+  }
+  const summarized = (graph.clusters ?? []).filter((cluster) => typeof cluster.summary === 'string' && cluster.summary.length > 0)
+  if (summarized.length > 0) {
+    lines.push('## Cluster summaries')
+    lines.push('')
+    for (const cluster of summarized) {
+      lines.push('### ' + mdText(cluster.name))
+      lines.push('')
+      lines.push(mdText(cluster.summary, 1200))
+      if (cluster.summaryModel) lines.push('', '*Generated with ' + mdText(cluster.summaryProvider + '/' + cluster.summaryModel) + '; verify against the source.*')
+      lines.push('')
+    }
+  }
   lines.push('## Surprising connections')
   lines.push('')
   if ((graph.surprisingConnections ?? []).length === 0) lines.push('No cross-cluster connections were found.')
@@ -697,7 +791,8 @@ function renderReport(graph) {
   lines.push('')
   lines.push('- `EXTRACTED`: includes, imports, links, literal file mentions, and file → symbol containment.')
   lines.push('- `INFERRED`: call edges found by matching names inside a parsed body, and document → symbol mentions. Treat these as leads and check the source.')
-  lines.push('- Binary files, images, and PDFs appear as file nodes but are not semantically parsed.')
+  lines.push('- Images are listed as file nodes but not parsed. PDFs are text-extracted best-effort from literal or Flate-compressed content streams; scanned, encrypted, or custom-encoded PDFs may have no extracted text.')
+  lines.push('- Local semantic search uses BM25 over labels, paths, summaries, and bounded file text; it is not an embedding model. Optional cluster summaries generated by the model through `enrich` are marked with their provider/model and should be verified.')
   const categories = Object.entries(graph.stats.fileCategories ?? {})
   if (categories.length > 0) lines.push('- File categories: ' + categories.map(([key, value]) => key + ' ' + String(value)).join(', ') + '.')
   if (skipped.unsupported) lines.push('- Unsupported files skipped: ' + String(skipped.unsupported) + '.')

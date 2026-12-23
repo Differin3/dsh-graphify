@@ -1,12 +1,21 @@
-import test from 'node:test'
+import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildProjectGraph, explainGraphNode, findGraphPath, normalizeConfig, searchGraphNodes } from '../graphify.js'
+import { analyzeImpact, buildProjectGraph, explainGraphNode, findGraphPath, normalizeConfig, searchGraphNodes } from '../graphify.js'
+import { buildSemanticIndex, semanticSearch } from '../semantic.js'
 import { writeGraphOutputs } from '../export.js'
+import { listGitChanges } from '../git.js'
 import { apply } from '../index.js'
+
+const testDshHome = mkdtempSync(join(tmpdir(), 'graphify-dsh-home-'))
+process.env.DSH_HOME = testDshHome
+after(() => {
+  rmSync(testDshHome, { recursive: true, force: true })
+})
 
 function makeFixture() {
   const root = mkdtempSync(join(tmpdir(), 'graphify-test-'))
@@ -115,6 +124,12 @@ test('search, explain, and path helpers work on the same graph', () => {
     assert.equal(path.length, 1)
     assert.equal(path.edges[0].type, 'calls')
     assert.equal(findGraphPath(graph, 'add', 'definitely-missing-node').found, false)
+    const semantic = semanticSearch(graph, buildSemanticIndex(root, graph), 'cube python', 5)
+    assert.ok(semantic.some((match) => match.node.label === 'cube'))
+    const impact = analyzeImpact(graph, 'add', { depth: 2 })
+    assert.equal(impact.found, true)
+    assert.ok(impact.affected.some((item) => item.node.label === 'twice'))
+    assert.equal(analyzeImpact(graph, 'definitely-missing-node').found, false)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -161,20 +176,81 @@ test('writeGraphOutputs writes graph.json, interactive HTML, Obsidian vault, wik
   }
 })
 
-function fakeContext(workspaces = []) {
+test('Git metadata, changed files, and since-HEAD diffs work in a repository', () => {
+  const root = makeFixture()
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' })
+    execFileSync('git', ['add', '-A'], { cwd: root, stdio: 'ignore' })
+    execFileSync('git', ['-c', 'user.name=Graphify', '-c', 'user.email=graphify@example.invalid', 'commit', '-q', '-m', 'Initial fixture'], { cwd: root, stdio: 'ignore' })
+    writeFileSync(join(root, 'src', 'math.c'), readFileSync(join(root, 'src', 'math.c'), 'utf8') + '\n// changed\n')
+    writeFileSync(join(root, 'docs', 'new.md'), '# New\n')
+    const graph = buildProjectGraph(root, {})
+    assert.equal(graph.git.available, true)
+    assert.ok(graph.git.recentCommits.some((commit) => commit.subject === 'Initial fixture'))
+    assert.ok(graph.git.changes.some((change) => change.path === 'src/math.c' && change.status === 'modified' && change.nodeId !== null))
+    assert.ok(graph.git.changes.some((change) => change.path === 'docs/new.md' && change.status === 'untracked'))
+    assert.ok(graph.stats.gitChanged >= 2)
+    const diff = listGitChanges(root, 'HEAD')
+    assert.equal(diff.available, true)
+    assert.ok(diff.changes.some((change) => change.path === 'src/math.c'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('PDF literal text is extracted into a document node', () => {
+  const root = mkdtempSync(join(tmpdir(), 'graphify-pdf-'))
+  try {
+    const pdf = '%PDF-1.4\n1 0 obj\n<< /Length 63 >>\nstream\nBT /F1 12 Tf (Graphify parses PDF text) Tj ET\nendstream\nendobj\ntrailer\n<< >>\n%%EOF\n'
+    writeFileSync(join(root, 'paper.pdf'), pdf)
+    const graph = buildProjectGraph(root, {})
+    const file = (graph.nodes ?? []).find((node) => node.path === 'paper.pdf')
+    assert.ok(file, 'PDF file node exists')
+    assert.equal(file.indexed, true)
+    assert.match(file.summary, /Graphify parses PDF text/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+function fakeContext(input = []) {
+  const options = Array.isArray(input) ? { workspaces: input } : input
+  const workspaces = options.workspaces ?? []
   const tools = new Map()
   const routes = []
+  const commands = new Map()
+  const disposers = []
+  const commandService = {
+    register(definition) {
+      commands.set(definition.name, definition)
+      return () => { commands.delete(definition.name) }
+    },
+  }
   const services = {
     systemPrompt: { section() { return () => {} } },
     workspaceRegistry: { list: () => workspaces },
+    commands: commandService,
+    ...(options.services ?? {}),
   }
   const ctx = {
     get(key) { return services[key] },
-    effect(fn) { return fn() },
+    effect(fn) {
+      const dispose = fn()
+      if (typeof dispose === 'function') disposers.push(dispose)
+      return dispose
+    },
     tools: { register(tool) { tools.set(tool.name, tool); return () => tools.delete(tool.name) } },
     webServer: { register(route) { routes.push(route); return () => {} } },
+    commands: commandService,
   }
-  return { ctx, tools, routes }
+  return {
+    ctx, tools, routes, commands, services,
+    dispose() {
+      for (const dispose of disposers.reverse()) {
+        try { dispose() } catch { /* test cleanup */ }
+      }
+    },
+  }
 }
 
 function invoke(route, { method = 'GET', url, body } = {}) {
@@ -228,8 +304,20 @@ test('Host prefers the most recently updated workspace when no last root exists'
 
 test('Host API exposes workspaces, build, state, output files, and blocks traversal', async () => {
   const root = makeFixture()
+  let dispose = () => {}
   try {
-    const { ctx, routes, tools } = fakeContext([{ id: 'w1', title: 'Fixture', path: root }])
+    const { ctx, routes, tools, commands, dispose: disposeContext } = fakeContext({
+      workspaces: [{ id: 'w1', title: 'Fixture', path: root }],
+      services: {
+        llm: {
+          async *stream() {
+            yield { type: 'text-delta', text: 'Fixture cluster summary.' }
+          },
+        },
+        agentDefaultModel: { currentSelection: () => ({ provider: 'test-provider', model: 'test-model' }) },
+      },
+    })
+    dispose = disposeContext
     apply(ctx, {})
     assert.equal(routes.length, 1)
     assert.equal(routes[0].path, '/graphify')
@@ -296,7 +384,52 @@ test('Host API exposes workspaces, build, state, output files, and blocks traver
     const unknown = await tool.execute({ action: 'query', root, query: 'zzzzzz' })
     assert.equal(unknown.ok, true)
     assert.match(unknown.text, /found no nodes/)
+
+    const semanticTool = await tool.execute({ action: 'semantic', root, query: 'cube' })
+    assert.equal(semanticTool.ok, true)
+    assert.match(semanticTool.text, /semantic search/)
+    const impactTool = await tool.execute({ action: 'impact', root, target: 'add' })
+    assert.equal(impactTool.ok, true)
+    assert.match(impactTool.text, /twice/)
+    assert.match(impactTool.text, /affected node/)
+
+    const command = commands.get('graphify')
+    assert.ok(command, 'slash command registered')
+    const commandResult = await command.handler({ rawInput: 'query cube' })
+    assert.equal(commandResult.kind, 'success')
+    assert.match(commandResult.text, /cube/)
+
+    const settingsGet = await invoke(route, { url: '/graphify/api/settings' })
+    assert.equal(settingsGet.status, 200)
+    assert.equal(typeof JSON.parse(settingsGet.body.toString()).settings.watch, 'boolean')
+    const settingsPost = await invoke(route, {
+      method: 'POST', url: '/graphify/api/settings',
+      body: { watch: false, maxFiles: 200, maxSymbols: 500, clusterMode: 'directory' },
+    })
+    assert.equal(settingsPost.status, 200)
+    const settingsBody = JSON.parse(settingsPost.body.toString())
+    assert.equal(settingsBody.settings.maxFiles, 200)
+    assert.equal(settingsBody.settings.maxSymbols, 500)
+    assert.equal(settingsBody.settings.clusterMode, 'directory')
+    const savedSettings = JSON.parse(readFileSync(join(testDshHome, 'storages', 'graphify_settings.json'), 'utf8'))
+    assert.equal(savedSettings.data.maxFiles, 200)
+    assert.equal(savedSettings.data.clusterMode, 'directory')
+
+    const semantic = await invoke(route, { url: '/graphify/api/semantic?root=' + encodeURIComponent(root) + '&q=cube' })
+    assert.equal(semantic.status, 200)
+    assert.ok(JSON.parse(semantic.body.toString()).results.some((item) => item.label === 'cube'))
+    const impactResponse = await invoke(route, { url: '/graphify/api/impact?root=' + encodeURIComponent(root) + '&target=add&depth=2' })
+    assert.equal(impactResponse.status, 200)
+    assert.ok(JSON.parse(impactResponse.body.toString()).affected.some((item) => item.label === 'twice'))
+
+    const enrich = await invoke(route, { method: 'POST', url: '/graphify/api/enrich', body: { root, limit: 2 } })
+    assert.equal(enrich.status, 200)
+    const enrichBody = JSON.parse(enrich.body.toString())
+    assert.ok(enrichBody.enrichment.enriched >= 1)
+    assert.ok(enrichBody.graph.clusters.some((cluster) => cluster.summary === 'Fixture cluster summary.'))
+    assert.match(readFileSync(join(root, 'graphify-out', 'wiki', 'index.md'), 'utf8'), /Fixture cluster summary/)
   } finally {
+    dispose()
     rmSync(root, { recursive: true, force: true })
   }
 })

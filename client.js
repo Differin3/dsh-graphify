@@ -13,7 +13,6 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const API = '/graphify/api'
-    const ROOT_STORAGE_KEY = 'dsh.graphify.root'
 
     const DICT = {
       en: {
@@ -38,7 +37,7 @@ window.__ModuleLoader__.load({
         retry: 'Try again',
         emptyTitle: 'No graph for this project yet',
         emptyBody: 'Build a graph to map files, symbols, and their links. Graphify writes an interactive graph.html, an Obsidian vault, a cluster wiki, graph.json, and GRAPH_REPORT.md.',
-        emptyHint: 'Everything stays local. No project data is sent to a model or the network.',
+        emptyHint: 'Graphify builds locally. Only “Summarize with AI” sends cluster excerpts to the default model.',
         kpiFiles: 'Files',
         kpiSymbols: 'Symbols',
         kpiEdges: 'Edges',
@@ -94,7 +93,35 @@ window.__ModuleLoader__.load({
         copyPath: 'Copy folder path',
         copied: 'Copied',
         copyFailed: 'Could not copy the path.',
-        heuristicNote: 'Graphify builds this map locally from textual structure. Includes, imports, links, and mentions are extracted; call edges are inferred from name matches. Verify important links against source files. Rebuilding replaces graphify-out/.',
+        settingsTitle: 'Settings',
+        settingsHint: 'Stored by Graphify in DSH storage. Limits apply to the next build; auto-rebuild starts after saving.',
+        settingsWatch: 'Auto-rebuild on file changes',
+        settingsMaxFiles: 'Max files',
+        settingsMaxSymbols: 'Max symbols',
+        settingsClusterMode: 'Cluster mode',
+        clusterModeAuto: 'Auto',
+        clusterModeCommunity: 'Community',
+        clusterModeDirectory: 'Directory',
+        saveSettings: 'Save settings',
+        savingSettings: 'Saving…',
+        settingsSaved: 'Settings saved. Watch state applies immediately.',
+        settingsFailed: 'Could not save settings: {error}',
+        watchOn: 'Auto-rebuild on',
+        watchOff: 'Auto-rebuild off',
+        gitTitle: 'Git',
+        gitBranch: 'Branch',
+        gitHead: 'HEAD',
+        gitChanges: 'Uncommitted changes',
+        gitNoChanges: 'Working tree is clean.',
+        gitUnavailable: 'Git is not available for this project.',
+        gitRecentCommits: 'Recent commits',
+        gitMore: '+{n} more',
+        summarizeWithAi: 'Summarize with AI',
+        summarizing: 'Summarizing…',
+        enrichFailed: 'Could not generate summaries: {error}',
+        clusterSummary: 'AI summary',
+        clusterSummaryBy: 'Generated with {model}',
+        heuristicNote: 'Graphify builds this map locally from textual structure. Includes, imports, links, and mentions are extracted; call edges are inferred from name matches. Git data comes from local git commands. “Summarize with AI” is the only action that calls a model; it sends cluster excerpts using the default model. Verify important links against source files. Rebuilding replaces graphify-out/.',
       },
       ru: {
         sidebarLabel: 'Graphify',
@@ -118,7 +145,7 @@ window.__ModuleLoader__.load({
         retry: 'Повторить',
         emptyTitle: 'Графа для этого проекта ещё нет',
         emptyBody: 'Постройте граф, чтобы увидеть файлы, символы и связи. Graphify запишет интерактивный graph.html, хранилище Obsidian, вики по кластерам, graph.json и GRAPH_REPORT.md.',
-        emptyHint: 'Всё остаётся локально. Данные проекта не отправляются модели или в сеть.',
+        emptyHint: 'Graphify строит граф локально. Только «Суммаризировать с ИИ» отправляет фрагменты кластеров модели по умолчанию.',
         kpiFiles: 'Файлы',
         kpiSymbols: 'Символы',
         kpiEdges: 'Связи',
@@ -174,7 +201,35 @@ window.__ModuleLoader__.load({
         copyPath: 'Скопировать путь к папке',
         copied: 'Скопировано',
         copyFailed: 'Не удалось скопировать путь.',
-        heuristicNote: 'Graphify строит карту локально по текстовой структуре. Include, импорты, ссылки и упоминания извлекаются; связи вызовов выводятся по совпадению имён. Проверяйте важные связи по исходникам. Пересборка заменяет graphify-out/.',
+        settingsTitle: 'Настройки',
+        settingsHint: 'Хранятся в DSH. Лимиты применяются при следующей сборке; автопересборка включается после сохранения.',
+        settingsWatch: 'Автопересборка при изменении файлов',
+        settingsMaxFiles: 'Максимум файлов',
+        settingsMaxSymbols: 'Максимум символов',
+        settingsClusterMode: 'Режим кластеров',
+        clusterModeAuto: 'Авто',
+        clusterModeCommunity: 'Сообщество',
+        clusterModeDirectory: 'Папки',
+        saveSettings: 'Сохранить настройки',
+        savingSettings: 'Сохраняю…',
+        settingsSaved: 'Настройки сохранены. Слежение применяется сразу.',
+        settingsFailed: 'Не удалось сохранить настройки: {error}',
+        watchOn: 'Автопересборка включена',
+        watchOff: 'Автопересборка выключена',
+        gitTitle: 'Git',
+        gitBranch: 'Ветка',
+        gitHead: 'HEAD',
+        gitChanges: 'Незакоммиченные изменения',
+        gitNoChanges: 'Рабочее дерево чистое.',
+        gitUnavailable: 'Git недоступен для этого проекта.',
+        gitRecentCommits: 'Последние коммиты',
+        gitMore: 'ещё {n}',
+        summarizeWithAi: 'Суммаризировать с ИИ',
+        summarizing: 'Суммаризирую…',
+        enrichFailed: 'Не удалось сгенерировать сводки: {error}',
+        clusterSummary: 'AI-сводка',
+        clusterSummaryBy: 'Сгенерировано {model}',
+        heuristicNote: 'Graphify строит карту локально по текстовой структуре. Include, импорты, ссылки и упоминания извлекаются; связи вызовов выводятся по совпадению имён. Git-данные берутся из локальных команд git. «Суммаризировать с ИИ» — единственное действие, вызывающее модель; оно отправляет фрагменты кластеров модели по умолчанию. Проверяйте важные связи по исходникам. Пересборка заменяет graphify-out/.',
       },
     }
 
@@ -280,11 +335,35 @@ window.__ModuleLoader__.load({
 .gf-empty-body { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12.5px; line-height: 1.55; max-width: 660px; }
 .gf-empty-hint { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.45; }
 .gf-footnote { margin: 0 2px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.5; }
+.gf-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 12px; align-items: end; }
+.gf-check { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--dsw-alias-label-primary); font-size: 12.5px; cursor: pointer; user-select: none; }
+.gf-check input { accent-color: var(--dsw-alias-brand-primary); margin: 0; flex: 0 0 auto; }
+.gf-check input:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.gf-settings-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.gf-settings-message { color: var(--dsw-alias-state-success-primary); font-size: 11.5px; line-height: 1.45; }
+.gf-git-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; }
+.gf-git-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.gf-git-file { display: flex; align-items: baseline; gap: 8px; width: 100%; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); padding: 4px 5px; text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
+.gf-git-file:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent); }
+.gf-git-file:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.gf-git-file:disabled { cursor: default; opacity: 1; }
+.gf-git-file:disabled:hover { background: transparent; }
+.gf-git-status { flex: 0 0 auto; color: var(--dsw-alias-label-secondary); font-size: 10.5px; text-transform: uppercase; letter-spacing: .02em; }
+.gf-git-path { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
+.gf-git-more { margin: 5px 0 0; color: var(--dsw-alias-label-secondary); font-size: 11px; }
+.gf-commit { display: flex; flex-direction: column; gap: 1px; padding: 5px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+.gf-commit:last-child { border-bottom: 0; }
+.gf-commit-subject { font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.gf-commit-meta { color: var(--dsw-alias-label-secondary); font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.gf-cluster-summary { margin-top: 10px; padding: 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px; background: var(--dsw-alias-bg-base); }
+.gf-cluster-summary h3 { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
+.gf-cluster-summary p { margin: 0; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.gf-cluster-summary-by { display: block; margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 10.5px; }
 .gf-spinner { display: inline-block; width: 11px; height: 11px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: gf-spin .8s linear infinite; flex: 0 0 auto; }
 @keyframes gf-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .gf-spinner { animation: none; } }
 @media (max-width: 1050px) { .gf-graph-layout { grid-template-columns: minmax(0, 1fr); } .gf-node-panel { border-left: 0; border-top: 1px solid var(--dsw-alias-border-l1); max-height: none; } .gf-canvas-wrap { min-height: 360px; } .gf-canvas { height: 360px; } }
-@media (max-width: 860px) { .gf-columns { grid-template-columns: minmax(0, 1fr); } .gf-inner { padding: 16px 14px 28px; } }
+@media (max-width: 860px) { .gf-columns { grid-template-columns: minmax(0, 1fr); } .gf-git-grid { grid-template-columns: minmax(0, 1fr); } .gf-inner { padding: 16px 14px 28px; } }
 @media (max-width: 560px) { .gf-search-wrap { max-width: none; flex-basis: 100%; } .gf-header-actions { margin-left: 0; } }
 `
 
@@ -925,14 +1004,21 @@ window.__ModuleLoader__.load({
       const [selectedId, setSelectedId] = React.useState(null)
       const [focusRequest, setFocusRequest] = React.useState(null)
       const [copiedPath, setCopiedPath] = React.useState(false)
+      const [settings, setSettings] = React.useState(null)
+      const [settingsForm, setSettingsForm] = React.useState(null)
+      const [settingsBusy, setSettingsBusy] = React.useState(false)
+      const [settingsMessage, setSettingsMessage] = React.useState('')
+      const [enrichBusy, setEnrichBusy] = React.useState(false)
       const graphRef = React.useRef(null)
       const requestRef = React.useRef(0)
 
-      function persistRoot(value) {
-        try {
-          if (typeof value === 'string' && value.length > 0) localStorage.setItem(ROOT_STORAGE_KEY, value)
-        } catch {
-          /* localStorage can be unavailable in hardened webviews. */
+      function formFromSettings(value) {
+        const source = value !== null && typeof value === 'object' ? value : {}
+        return {
+          watch: source.watch === true,
+          maxFiles: String(source.maxFiles ?? 1500),
+          maxSymbols: String(source.maxSymbols ?? 2200),
+          clusterMode: typeof source.clusterMode === 'string' ? source.clusterMode : 'auto',
         }
       }
 
@@ -941,7 +1027,6 @@ window.__ModuleLoader__.load({
         if (resolved.length > 0) {
           setRoot(resolved)
           setInput(resolved)
-          persistRoot(resolved)
         }
         setData(payload)
         setPhase('ready')
@@ -978,7 +1063,6 @@ window.__ModuleLoader__.load({
         if (value.length === 0) return
         setRoot(value)
         setInput(value)
-        persistRoot(value)
         loadRoot(value)
       }
 
@@ -992,10 +1076,22 @@ window.__ModuleLoader__.load({
             if (cancelled || requestRef.current !== ticket) return
             const list = Array.isArray(info.workspaces) ? info.workspaces.filter((item) => item !== null && typeof item === 'object' && typeof item.path === 'string') : []
             setWorkspaces(list)
-            let saved = ''
-            try { saved = localStorage.getItem(ROOT_STORAGE_KEY) || '' } catch { saved = '' }
+            let loadedSettings = info.settings !== null && typeof info.settings === 'object' ? info.settings : null
+            if (loadedSettings === null) {
+              try {
+                const settingsPayload = await apiGet('/settings')
+                loadedSettings = settingsPayload.settings !== null && typeof settingsPayload.settings === 'object' ? settingsPayload.settings : null
+              } catch {
+                loadedSettings = null
+              }
+            }
+            if (cancelled || requestRef.current !== ticket) return
+            if (loadedSettings !== null) {
+              setSettings(loadedSettings)
+              setSettingsForm(formFromSettings(loadedSettings))
+            }
             const candidates = []
-            for (const value of [saved, info.lastRoot, info.defaultRoot, ...list.map((item) => item.path), info.cwd]) {
+            for (const value of [info.lastRoot, info.defaultRoot, ...list.map((item) => item.path), info.cwd]) {
               if (typeof value === 'string' && value.length > 0 && !candidates.includes(value)) candidates.push(value)
             }
             let lastError = null
@@ -1046,6 +1142,28 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function saveSettings() {
+        if (settingsBusy || settingsForm === null) return
+        setSettingsBusy(true)
+        setSettingsMessage('')
+        setError('')
+        try {
+          const payload = await apiPost('/settings', {
+            watch: settingsForm.watch === true,
+            maxFiles: Number(settingsForm.maxFiles),
+            maxSymbols: Number(settingsForm.maxSymbols),
+            clusterMode: settingsForm.clusterMode,
+          })
+          setSettings(payload.settings)
+          setSettingsForm(formFromSettings(payload.settings))
+          setSettingsMessage(t('settingsSaved'))
+        } catch (caught) {
+          setError(t('settingsFailed', { error: messageOf(caught) }))
+        } finally {
+          setSettingsBusy(false)
+        }
+      }
+
       const graph = data !== null && data.generated === true && data.graph !== null && typeof data.graph === 'object' ? data.graph : null
       const clusters = React.useMemo(() => (graph !== null && Array.isArray(graph.clusters) ? graph.clusters : []), [graph])
       const godNodes = React.useMemo(() => (graph !== null && Array.isArray(graph.godNodes) ? graph.godNodes : []), [graph])
@@ -1062,6 +1180,41 @@ window.__ModuleLoader__.load({
           setSelectedId(null)
         }
       }, [selectedNode, selectedId, typeFilter, clusterFilter])
+
+      React.useEffect(() => {
+        if (settings === null || settings.watch !== true || data === null || data.generated !== true || root.length === 0) return undefined
+        let cancelled = false
+        let inflight = false
+        const refresh = async () => {
+          if (inflight || document.visibilityState !== 'visible') return
+          inflight = true
+          try {
+            const payload = await apiGet('/state?root=' + encodeURIComponent(root))
+            if (cancelled) return
+            setData((previous) => {
+              if (payload === null || payload.generated !== true) return previous
+              const previousAt = previous !== null && previous.graph !== null ? previous.graph.stats?.generatedAt : ''
+              const nextAt = payload.graph !== null ? payload.graph.stats?.generatedAt : ''
+              return previousAt === nextAt ? previous : payload
+            })
+          } catch {
+            /* A transient poll failure leaves the current graph on screen. */
+          } finally {
+            inflight = false
+          }
+        }
+        const timer = setInterval(refresh, 5000)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+        }
+      }, [settings, data, root])
+
+      React.useEffect(() => {
+        if (clusterFilter !== null && graph !== null && !clusters.some((cluster) => cluster.id === clusterFilter)) {
+          setClusterFilter(null)
+        }
+      }, [graph, clusters, clusterFilter])
 
       function selectNode(id, reveal) {
         if (graph === null || typeof id !== 'string' || id.length === 0) {
@@ -1124,6 +1277,20 @@ window.__ModuleLoader__.load({
           setError('')
         } catch (caught) {
           setError(t('revealFailed', { error: messageOf(caught) }))
+        }
+      }
+
+      async function enrichClusters() {
+        if (enrichBusy || busy || effectiveRoot.length === 0 || data === null || data.generated !== true) return
+        setEnrichBusy(true)
+        setError('')
+        try {
+          const payload = await apiPost('/enrich', { root: effectiveRoot, limit: 3 })
+          applyPayload(payload)
+        } catch (caught) {
+          setError(t('enrichFailed', { error: messageOf(caught) }))
+        } finally {
+          setEnrichBusy(false)
         }
       }
 
@@ -1192,22 +1359,75 @@ window.__ModuleLoader__.load({
         }, t('open')))
 
       const banner = error.length > 0 ? h('div', { className: 'gf-banner', role: 'alert' }, error) : null
+      const settingsCard = settingsForm === null ? null : h('section', { className: 'gf-card gf-card-pad' },
+        h('div', { className: 'gf-section-head' },
+          h('div', null,
+            h('h2', { className: 'gf-card-title' }, t('settingsTitle')),
+            h('p', { className: 'gf-hint' }, t('settingsHint'))),
+          h('span', { className: 'gf-hint' }, settings !== null && settings.watch === true ? t('watchOn') : t('watchOff'))),
+        h('div', { className: 'gf-settings-grid' },
+          h('label', { className: 'gf-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: settingsForm.watch === true,
+              onChange: (event) => {
+                const checked = event.target.checked
+                setSettingsForm((previous) => (previous === null ? previous : { ...previous, watch: checked }))
+                setSettingsMessage('')
+              },
+            }),
+            t('settingsWatch')),
+          h('label', { className: 'gf-field' },
+            h('span', { className: 'gf-label' }, t('settingsMaxFiles')),
+            h('input', {
+              className: 'gf-input', type: 'number', min: 10, max: 20000, value: settingsForm.maxFiles,
+              onChange: (event) => {
+                const value = event.target.value
+                setSettingsForm((previous) => (previous === null ? previous : { ...previous, maxFiles: value }))
+                setSettingsMessage('')
+              },
+            })),
+          h('label', { className: 'gf-field' },
+            h('span', { className: 'gf-label' }, t('settingsMaxSymbols')),
+            h('input', {
+              className: 'gf-input', type: 'number', min: 20, max: 20000, value: settingsForm.maxSymbols,
+              onChange: (event) => {
+                const value = event.target.value
+                setSettingsForm((previous) => (previous === null ? previous : { ...previous, maxSymbols: value }))
+                setSettingsMessage('')
+              },
+            })),
+          h('label', { className: 'gf-field' },
+            h('span', { className: 'gf-label' }, t('settingsClusterMode')),
+            h('select', {
+              className: 'gf-select', value: settingsForm.clusterMode,
+              onChange: (event) => {
+                const value = event.target.value
+                setSettingsForm((previous) => (previous === null ? previous : { ...previous, clusterMode: value }))
+                setSettingsMessage('')
+              },
+            }, [['auto', 'clusterModeAuto'], ['community', 'clusterModeCommunity'], ['directory', 'clusterModeDirectory']].map(([value, key]) => h('option', { key: value, value }, t(key)))))),
+        h('div', { className: 'gf-settings-actions' },
+          h('button', {
+            type: 'button', className: 'gf-btn gf-btn-primary', onClick: saveSettings, disabled: settingsBusy,
+          }, settingsBusy ? h('span', { className: 'gf-spinner', 'aria-hidden': true }) : null, settingsBusy ? t('savingSettings') : t('saveSettings')),
+          settingsMessage.length > 0 ? h('span', { className: 'gf-settings-message', 'aria-live': 'polite' }, settingsMessage) : null))
       const loadingCard = h('section', { className: 'gf-card gf-status-card' },
         h('span', { className: 'gf-spinner', 'aria-hidden': true }),
         h('div', null,
           h('h2', { className: 'gf-status-title' }, t('loadingTitle')),
           h('p', { className: 'gf-status-body' }, t('loadingBody'))))
 
-      if (phase === 'loading') return shell(header, controls, loadingCard)
+      if (phase === 'loading') return shell(header, controls, settingsCard, loadingCard)
 
       if (phase === 'error' && data === null) {
-        return shell(header, controls, banner,
+        return shell(header, controls, settingsCard, banner,
           input.trim().length > 0
             ? h('div', null, h('button', { type: 'button', className: 'gf-btn', onClick: () => { openRoot(input) } }, t('retry')))
             : null)
       }
 
-      if (data === null) return shell(header, controls, banner, loadingCard)
+      if (data === null) return shell(header, controls, settingsCard, banner, loadingCard)
 
       if (data.generated !== true || graph === null) {
         const buildingCard = h('section', { className: 'gf-card gf-status-card' },
@@ -1227,7 +1447,7 @@ window.__ModuleLoader__.load({
               onClick: buildGraph,
               disabled: busy || root.trim().length === 0,
             }, busy ? h('span', { className: 'gf-spinner', 'aria-hidden': true }) : null, busy ? t('building') : t('build'))))
-        return shell(header, controls, banner, busy ? buildingCard : emptyCard)
+        return shell(header, controls, settingsCard, banner, busy ? buildingCard : emptyCard)
       }
 
       const stats = graph.stats ?? {}
@@ -1397,13 +1617,33 @@ window.__ModuleLoader__.load({
       h('span', { className: 'gf-god-meta' }, t('connectionsCount', { n: god.connections ?? 0 })))))
       const questions = (Array.isArray(graph.suggestedQuestions) ? graph.suggestedQuestions : []).map((question, index) => h('li', { key: String(index), className: 'gf-question' }, question))
 
+      const summaryCluster = clusterFilter !== null
+        ? (clusters.find((cluster) => cluster.id === clusterFilter) ?? null)
+        : (clusters.find((cluster) => typeof cluster.summary === 'string' && cluster.summary.length > 0) ?? null)
+      const clusterSummary = summaryCluster !== null && typeof summaryCluster.summary === 'string' && summaryCluster.summary.length > 0
+        ? h('div', { className: 'gf-cluster-summary' },
+          h('h3', null, t('clusterSummary') + ' · ' + summaryCluster.name),
+          h('p', null, summaryCluster.summary),
+          summaryCluster.summaryModel
+            ? h('span', { className: 'gf-cluster-summary-by' }, t('clusterSummaryBy', {
+              model: (summaryCluster.summaryProvider ? summaryCluster.summaryProvider + '/' : '') + summaryCluster.summaryModel,
+            }))
+            : null)
+        : null
       const columns = h('div', { className: 'gf-columns' },
         h('section', { className: 'gf-card gf-card-pad' },
           h('div', { className: 'gf-section-head' },
             h('div', null,
               h('h2', { className: 'gf-card-title' }, t('clustersTitle')),
-              h('p', { className: 'gf-hint' }, t('clustersHint')))),
-          clusterList),
+              h('p', { className: 'gf-hint' }, t('clustersHint'))),
+            h('button', {
+              type: 'button',
+              className: 'gf-btn gf-btn-small',
+              onClick: enrichClusters,
+              disabled: enrichBusy || busy || effectiveRoot.length === 0,
+            }, enrichBusy ? h('span', { className: 'gf-spinner', 'aria-hidden': true }) : null, enrichBusy ? t('summarizing') : t('summarizeWithAi'))),
+          clusterList,
+          clusterSummary),
         h('section', { className: 'gf-card gf-card-pad' },
           h('div', { className: 'gf-section-head' },
             h('div', null,
@@ -1416,6 +1656,41 @@ window.__ModuleLoader__.load({
                 h('div', null, h('h2', { className: 'gf-card-title' }, t('questionsTitle')))),
               h('ul', { className: 'gf-questions' }, questions))
             : null))
+
+      const git = graph.git !== null && typeof graph.git === 'object' && graph.git.available === true ? graph.git : null
+      const gitChanges = git !== null && Array.isArray(git.changes) ? git.changes : []
+      const gitCard = git === null ? null : h('section', { className: 'gf-card gf-card-pad' },
+        h('div', { className: 'gf-section-head' },
+          h('div', null,
+            h('h2', { className: 'gf-card-title' }, t('gitTitle')),
+            h('p', { className: 'gf-hint' }, t('gitBranch') + ': ' + git.branch + ' · ' + t('gitHead') + ': ' + (git.head || '—') + ' · ' + t('gitChanges') + ': ' + String(gitChanges.length)))),
+        h('div', { className: 'gf-git-grid' },
+          h('div', null,
+            h('h3', { className: 'gf-detail-section-title' }, t('gitChanges') + ' (' + String(gitChanges.length) + ')'),
+            gitChanges.length === 0
+              ? h('p', { className: 'gf-node-empty', style: { margin: 0 } }, t('gitNoChanges'))
+              : h(React.Fragment, null,
+                h('ul', { className: 'gf-git-list' }, gitChanges.slice(0, 12).map((change, index) => {
+                  const nodeId = typeof change.nodeId === 'string' ? change.nodeId : null
+                  return h('li', { key: change.path + ':' + String(index) },
+                    h('button', {
+                      type: 'button',
+                      className: 'gf-git-file',
+                      disabled: nodeId === null,
+                      title: change.path,
+                      onClick: () => { if (nodeId !== null) selectNode(nodeId, true) },
+                    },
+                    h('span', { className: 'gf-git-status' }, change.status),
+                    h('span', { className: 'gf-git-path' }, change.path)))
+                })),
+                gitChanges.length > 12 ? h('p', { className: 'gf-git-more' }, t('gitMore', { n: gitChanges.length - 12 })) : null)),
+          h('div', null,
+            h('h3', { className: 'gf-detail-section-title' }, t('gitRecentCommits')),
+            Array.isArray(git.recentCommits) && git.recentCommits.length > 0
+              ? h('div', null, git.recentCommits.slice(0, 8).map((commit) => h('div', { key: commit.hash, className: 'gf-commit' },
+                h('span', { className: 'gf-commit-subject' }, commit.subject),
+                h('span', { className: 'gf-commit-meta' }, commit.hash + ' · ' + commit.author + ' · ' + commit.date))))
+              : h('p', { className: 'gf-node-empty', style: { margin: 0 } }, '—'))))
 
       const outputDefs = [
         { key: 'html', kind: 'link', fallback: 'graph.html', labelKey: 'outputHtml', hintKey: 'outputHtmlHint' },
@@ -1457,7 +1732,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'gf-output-hint' }, t(definition.hintKey)))
         ))))
 
-      return shell(header, controls, banner, busy ? h('div', { className: 'gf-banner gf-banner-warn', role: 'status' }, h('span', { className: 'gf-spinner', 'aria-hidden': true }), t('building')) : null, kpis, graphCard, columns, outputsCard, h('p', { className: 'gf-footnote' }, t('heuristicNote')))
+      return shell(header, controls, settingsCard, banner, busy ? h('div', { className: 'gf-banner gf-banner-warn', role: 'status' }, h('span', { className: 'gf-spinner', 'aria-hidden': true }), t('building')) : null, kpis, graphCard, columns, gitCard, outputsCard, h('p', { className: 'gf-footnote' }, t('heuristicNote')))
     }
 
     return {

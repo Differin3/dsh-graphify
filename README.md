@@ -2,7 +2,7 @@
 
 A knowledge-graph plugin for a project's files, symbols, and links. It adds **Graphify** to the global panel list in the left sidebar and a main-column page for choosing a workspace, building the graph, exploring a compact interactive preview, and opening the generated artifacts.
 
-Graph building is entirely local: text parsing, reference extraction, clustering, layout, and output writing run on this machine. No model calls, network calls, or Session events are made.
+Graph building is local: text parsing, reference extraction, clustering, layout, Git inspection, and output writing run on this machine. The only model-using action is the optional **Summarize with AI** / `enrich`, which sends bounded cluster excerpts to the DSH default model. Normal builds, searches, Git queries, commands, and watcher rebuilds make no model or network calls.
 
 ## Where to find it
 
@@ -13,9 +13,14 @@ After installing and enabling the bundle, open **Graphify** from the global pane
 - summary cards for files, symbols, edges, and clusters;
 - an interactive graph preview with search, node-type and cluster filters, pan/zoom, and a node-details panel;
 - lists of clusters, key nodes, and suggested questions;
+- a **Git** card with branch, uncommitted changes, and recent commits; clicking a changed file that is in the graph focuses its node;
+- a **Settings** card persisted in DSH storage: auto-rebuild on file changes, max files, max symbols, and cluster mode;
+- **Summarize with AI** for optional cluster summaries, shown in the panel, wiki, Obsidian notes, and report;
 - buttons to open the output, wiki, and Obsidian folders in the file manager, copy the output path, and open the interactive HTML graph.
 
 The built-in interactive HTML graph and the Obsidian vault are separate, complete artifacts. The preview in the panel is a lightweight view of the same graph. Selecting a key node or pressing Enter in search centers the preview on that node.
+
+The Host also registers a `/graphify` command in the chat composer. It accepts `build`, `overview`, `query <text>`, `semantic <text>`, `explain <node>`, `path <from> -> <to>`, `changed [since]`, `impact <node>`, and `enrich [limit] [--force]`, plus `--root <path>` to target another project. With auto-rebuild enabled, edits under the project trigger a debounced rebuild; events under `graphify-out/`, `.git/`, and `node_modules/` are ignored, and the panel refreshes from the Host while it is open.
 
 `obsidian/` and `wiki/` are folder actions rather than links to raw Markdown files. Open the folder in Explorer/Finder (or paste the copied path) and use your editor or Obsidian; the report link opens raw Markdown by design.
 
@@ -26,11 +31,11 @@ Every build replaces `graphify-out/` in the selected project:
 | Path | Contents |
 | --- | --- |
 | `graphify-out/graph.html` | Self-contained interactive graph. Search, filter by node type or cluster, toggle containment edges, drag/zoom, and click nodes for details. Keyboard: Tab to the canvas, arrow keys step through nodes, `0` fits, `+`/`-` zoom, `Esc` clears the selection. No CDN or external script. |
-| `graphify-out/graph.json` | Persistent data: project, stats, clusters, god nodes, surprising connections, suggested questions, nodes, edges, and positions. |
-| `graphify-out/GRAPH_REPORT.md` | Summary report: stats, god nodes, clusters, cross-cluster links, questions, provenance, skipped input, and method. |
+| `graphify-out/graph.json` | Persistent data: project, stats, Git state (branch, HEAD, changes, recent commits), clusters (including optional AI summaries and their provider/model), god nodes, surprising connections, suggested questions, nodes, edges, and positions. |
+| `graphify-out/GRAPH_REPORT.md` | Summary report: stats, Git state, god nodes, clusters, optional AI summaries, cross-cluster links, questions, provenance, skipped input, and method. |
 | `graphify-out/obsidian/` | Obsidian vault. `Graphify.md` is the entry note; `files/`, `symbols/`, and `clusters/` contain notes with YAML frontmatter and wikilinks; `graph.canvas` lays out file cards grouped by cluster. Open the `obsidian/` folder as a vault. |
-| `graphify-out/wiki/index.md` | Wiki entry point: cluster table, god nodes, surprising connections, suggested questions. |
-| `graphify-out/wiki/clusters/*.md` | One article per cluster: files table, key symbols, internal links, and bridges to other clusters. |
+| `graphify-out/wiki/index.md` | Wiki entry point: cluster table, optional AI summaries, god nodes, surprising connections, suggested questions. |
+| `graphify-out/wiki/clusters/*.md` | One article per cluster: optional AI summary, files table, key symbols, internal links, and bridges to other clusters. |
 | `graphify-out/wiki/god-nodes.md` | Ranked table of the most connected nodes with source links. |
 
 Rebuilding deletes and recreates `graphify-out/`. Manual edits in the generated Obsidian notes or wiki are lost.
@@ -58,12 +63,16 @@ The Host registers one `graphify` tool, which uses the same builder, cache, and 
 | `build` | Scans the project and writes all outputs. |
 | `overview` | Stats, clusters, god nodes, cross-cluster links, and suggested questions. |
 | `query` | Searches nodes by name, path, and summary. Parameters: `query`, `limit`. |
+| `semantic` | Local BM25 search over labels, paths, summaries, and bounded file text. Parameters: `query`, `limit`. It is lexical, not embedding-based. |
 | `explain` | Returns a node, its cluster, and incoming/outgoing connections. Parameter: `target`. |
 | `path` | Finds a short route between two nodes. Parameters: `from`, `to`. |
+| `changed` | Lists uncommitted Git changes, or changes since a ref (`since`). Changed files are annotated with graph node ids and clusters. |
+| `impact` | Reverse non-containment dependency closure for a node, starting from the target and its contained symbols when it is a file. Parameters: `target`, `depth` (1-6, default 3). |
+| `enrich` | Optional model-calling action: asks the DSH default model for 2-4 sentence summaries of the largest clusters without summaries. Parameters: `limit` (default 3, max 12), `force`. It may cost tokens; it is never part of a normal build. |
 
-`root` selects the project directory. It defaults to the workspace last used in the panel. `overview`, `query`, `explain`, and `path` build the graph automatically if no graph exists. The tool is not marked concurrency-safe because `build` writes `graphify-out/`.
+`root` selects the project directory. It defaults to the workspace last used in the panel. Every action except `build` loads the graph from cache/disk or builds it automatically if no graph exists. The tool is not marked concurrency-safe because `build` and `enrich` write `graphify-out/`.
 
-A system-prompt section tells the agent when to prefer `graphify` over reading many raw files, and warns that call and mention edges are inferred.
+A system-prompt section tells the agent when to prefer `graphify` over reading many raw files, includes a short snapshot of the last graph (top clusters, key nodes, Git branch and change count when available), and warns that call and mention edges are inferred. `changed` and `impact` are available to the agent and via the `/graphify` command; the panel surfaces Git changes and clickable changed files directly.
 
 ## Configuration
 
@@ -91,13 +100,19 @@ The bundle patch (`cordis.patch.yml`) exposes these settings on the `graphify` r
 - `clusterMode` — `auto` tries reference communities with a sanity check, `community` forces that pass, `directory` uses directory groups only.
 - `clusterThreshold` — files per directory group before splitting into subdirectories.
 
+The panel **Settings** card persists `watch`, `maxFiles`, `maxSymbols`, and `clusterMode` in `<DSH_HOME>/storages/graphify_settings.json` (the last selected workspace is stored there too). `watch` defaults to off. When on, a recursive watcher with a 1.5-second debounce rebuilds after project edits; on platforms without recursive `fs.watch` support the watcher is simply unavailable. Runtime settings override the values above for subsequent builds. Build limits are not rebuilt automatically when changed.
+
 A `.graphifyignore` at the project root accepts gitignore-style patterns, comments, and `!` negations. Hidden directories and a fixed list of generated/vendor directories are skipped as well.
 
 ## API used by the panel
 
-- `GET /graphify/api/workspaces`
+- `GET /graphify/api/workspaces` — also returns the persisted settings and watcher status.
 - `GET /graphify/api/state?root=<absolute path>`
+- `GET /graphify/api/settings`, `POST /graphify/api/settings` — read and persist plugin settings.
+- `GET /graphify/api/semantic?root=<absolute path>&q=<text>&limit=<n>` — local BM25 search results with node ids and scores.
+- `GET /graphify/api/impact?root=<absolute path>&target=<node>&depth=<n>` — reverse-dependency result used by the same analysis as the tool.
 - `POST /graphify/api/build` with `{ "root": "<absolute path>" }`
+- `POST /graphify/api/enrich` with `{ "root": "<absolute path>", "limit": 3, "force": false }` — optional model call; rebuilds outputs after adding cluster summaries.
 - `POST /graphify/api/reveal` with `{ "root": "<absolute path>", "target": "output" | "obsidian" | "wiki" }` — opens the selected output folder in the OS file manager (Explorer/Finder/xdg-open). It accepts only those three fixed targets.
 - `GET /graphify/api/file?root=<absolute path>&path=<path inside graphify-out>`
 
@@ -118,21 +133,23 @@ Parsers are text-based, not tree-sitter based:
 - Markdown headings, local links, wikilinks, file mentions, and symbol mentions;
 - manifest/configuration/data files as file nodes with literal file-name mentions.
 
-Images, PDFs, and binary documents are listed as nodes but are not semantically parsed. PDF text, image OCR/vision, embedded media analysis, incremental update/watch, and LLM-generated summaries are not implemented.
+Images and binary documents are listed as nodes but not parsed. PDFs are text-extracted best-effort from literal and Flate-compressed content streams; scanned, encrypted, or custom-encoded PDFs may have no extracted text. OCR/vision, embedded media analysis, and neural embeddings are not implemented. Local semantic search is BM25 over labels, paths, summaries, and bounded file text; optional LLM cluster summaries are implemented through `enrich`.
 
 ## Limitations
 
 - Parsing is heuristic: macros, complex templates, preprocessor branches, overloaded names, function pointers, and dynamically built names can be missed or misattributed.
 - Symbol names that occur in several files are resolved conservatively for calls (same file first, otherwise unique or few candidates).
 - Document → symbol edges are inferred from identifier mentions and can be noisy for generic names.
-- The graph is a snapshot. Rebuild after significant edits; there is no file watcher or incremental cache in this version.
+- The graph is a snapshot between builds. Auto-rebuild can rebuild after edits when enabled, but there is no incremental cache; each rebuild rescans the project. Watcher support depends on recursive `fs.watch`.
+- Git integration uses local `git` commands: status, recent log, and diffs since a ref. It does not query GitHub PR APIs, and it does not attribute authorship per symbol.
+- AI cluster summaries are model-generated and may be inaccurate. They are opt-in, marked with their provider and model, and should be verified against the linked sources.
 - `graph.html` is standalone and uses only browser APIs. The panel preview intentionally omits containment edges unless a node is selected and does not replace the full graph.
 - The output folder and generated artifacts are English-language. The panel UI follows the active DSH locale (English/Russian).
 - Notes in `obsidian/` are regenerated on each build. Keep hand-written notes outside `graphify-out/`.
 
 ## Roadmap
 
-Possible next steps (incremental cache and watch mode, tree-sitter parsing, source links, Git-aware views, more exports, accessibility polish) are listed in [ROADMAP.md](ROADMAP.md).
+Possible next steps (incremental cache, tree-sitter parsing, source links, image OCR/vision, embeddings and reranking, GitHub PR integration, more exports, accessibility polish) are listed in [ROADMAP.md](ROADMAP.md).
 
 ## Development
 
@@ -142,8 +159,8 @@ The package has no runtime dependencies beyond the DSH Host and Client APIs.
 node --test test/graphify.test.mjs
 ```
 
-The tests cover graph extraction, clustering sanity, searches, explain/path helpers, all output files, the Host API, path traversal rejection, and tool actions.
+The tests cover graph extraction, clustering sanity, searches, explain/path/impact helpers, semantic search, PDF text extraction, Git metadata and diffs, all output files, the Host API, path traversal rejection, persisted settings, the `/graphify` command, optional enrichment with a stub model, and tool actions.
 
 ## Privacy
 
-No project data leaves the machine. The Host reads project files and writes `graphify-out/`; the browser panel fetches only local `/graphify/api` endpoints. No telemetry is added by this bundle.
+By default no project data leaves the machine. The Host reads project files, runs local `git` commands, and writes `graphify-out/`; the browser panel fetches only local `/graphify/api` endpoints. No telemetry is added by this bundle. If you press **Summarize with AI** or invoke the `enrich` action, bounded excerpts of the largest clusters (paths, symbols, and summaries) are sent to the configured DSH default model provider; normal graph building and search do not send anything. The provider receives that content under its own terms.

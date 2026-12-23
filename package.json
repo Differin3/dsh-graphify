@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-graphify",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Graphify knowledge-graph panel for DeepSeek Harness: maps project files and symbols, then exports an interactive graph, an Obsidian vault, a cluster wiki, graph.json, and a report.",
+  "description": "Graphify knowledge-graph panel for DeepSeek Harness: maps project files and symbols, inspects Git changes and impact, searches locally with BM25, exports an interactive graph, Obsidian vault, cluster wiki, graph.json, and report, and supports persisted settings, auto-rebuild, a /graphify command, and optional AI cluster summaries.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -14,6 +14,10 @@
     "index.js",
     "graphify.js",
     "export.js",
+    "git.js",
+    "pdf.js",
+    "semantic.js",
+    "settings.js",
     "client.js",
     "web",
     "cordis.patch.yml",

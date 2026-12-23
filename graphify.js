@@ -8,6 +8,8 @@
  */
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join, posix, resolve } from 'node:path'
+import { collectGitInfo } from './git.js'
+import { extractPdfText } from './pdf.js'
 
 export const GENERATOR = 'dsh-graphify'
 export const GRAPH_VERSION = 1
@@ -244,14 +246,25 @@ function isIgnoredPath(rel, patterns) {
   return ignored
 }
 
-function readSource(abs, maxBytes, category) {
+function readSource(abs, maxBytes, category, fileName = '') {
   let stat
   try {
     stat = statSync(abs)
   } catch (error) {
     return { bytes: 0, text: null, indexed: false, reason: 'unreadable', message: messageOf(error) }
   }
+  const isPdf = category === 'document' && fileName.toLowerCase().endsWith('.pdf')
+  if (isPdf && stat.size <= maxBytes) {
+    try {
+      const buffer = readFileSync(abs)
+      const text = extractPdfText(buffer)
+      if (text.length >= 8) return { bytes: stat.size, text, indexed: true, reason: '' }
+    } catch {
+      /* Fall through to the binary document result. */
+    }
+  }
   if (category === 'image' || category === 'document') {
+    if (stat.size > maxBytes) return { bytes: stat.size, text: null, indexed: false, reason: 'too-large' }
     return { bytes: stat.size, text: null, indexed: false, reason: 'binary' }
   }
   if (stat.size > maxBytes) {
@@ -340,7 +353,7 @@ function collectProjectFiles(root, config, options = {}) {
         continue
       }
       const abs = join(directory, entry.name)
-      const source = readSource(abs, config.maxFileBytes, kind.category)
+      const source = readSource(abs, config.maxFileBytes, kind.category, entry.name)
       if (source.reason === 'too-large') skipped.tooLarge += 1
       else if (source.reason === 'binary' && kind.category !== 'image' && kind.category !== 'document') skipped.binary += 1
       else if (source.reason === 'unreadable') skipped.unreadable += 1
@@ -1099,7 +1112,7 @@ function analyzeFile(file) {
   else if (language === 'ruby') result = parseRuby(text)
   else if (language === 'shell') result = parseShell(text)
   else if (language === 'assembly') result = parseAssembly(text)
-  else if (['text', 'rst', 'asciidoc'].includes(language)) result = parseGenericDoc(text)
+  else if (file.category === 'document' || ['text', 'rst', 'asciidoc'].includes(language)) result = parseGenericDoc(text)
   else result = { symbols: [], imports: [], masked: text, fileSummary: '' }
 
   if (language === 'markdown' && result.imports.length === 0) {
@@ -2064,6 +2077,15 @@ export function buildProjectGraph(inputRoot, rawConfig = {}, options = {}) {
 
   computeLayout(nodes, edgeList, clusters)
 
+  const gitInfo = collectGitInfo(realRoot)
+  if (gitInfo.available) {
+    gitInfo.changes = gitInfo.changes.map((change) => {
+      const node = fileNodeByRel.get(change.path)
+      return { ...change, nodeId: node !== undefined ? node.id : null, cluster: node !== undefined ? node.cluster : null }
+    })
+    gitInfo.changedInGraph = gitInfo.changes.filter((change) => change.nodeId !== null).length
+  }
+
   const byCategory = {}
   for (const node of nodes) {
     const key = node.type + ':' + node.category
@@ -2092,6 +2114,7 @@ export function buildProjectGraph(inputRoot, rawConfig = {}, options = {}) {
     generatedAt: new Date().toISOString(),
     durationMs: Date.now() - startedAt,
     clusterMethod: clusterResult.method,
+    gitChanged: gitInfo.available ? gitInfo.changes.length : 0,
   }
 
   return {
@@ -2099,6 +2122,7 @@ export function buildProjectGraph(inputRoot, rawConfig = {}, options = {}) {
     version: GRAPH_VERSION,
     project: { name: projectName, root: realRoot },
     stats,
+    git: gitInfo,
     clusters: clusters.map((cluster) => ({
       id: cluster.id, name: cluster.name, color: cluster.color,
       fileCount: cluster.fileCount, symbolCount: cluster.symbolCount, size: cluster.size,
@@ -2270,11 +2294,79 @@ export function findGraphPath(graph, from, to, options = {}) {
   }
 }
 
+export function analyzeImpact(graph, target, options = {}) {
+  const found = findGraphNode(graph, target)
+  if (found.node === null) {
+    return { found: false, reason: 'node not found', candidates: found.candidates.map((item) => ({ id: item.id, label: item.label, path: item.path })) }
+  }
+  const node = found.node
+  const depthValue = Number.isInteger(options.depth) ? options.depth : 3
+  const maxDepth = Math.max(1, Math.min(6, depthValue))
+  const nodeById = new Map((graph.nodes ?? []).map((item) => [item.id, item]))
+  const reverse = new Map()
+  for (const edge of graph.edges ?? []) {
+    if (edge.source === edge.target || edge.type === 'contains') continue
+    if (!reverse.has(edge.target)) reverse.set(edge.target, [])
+    reverse.get(edge.target).push(edge.source)
+  }
+  const roots = new Set([node.id])
+  if (node.type === 'file') {
+    for (const edge of graph.edges ?? []) {
+      if (edge.type === 'contains' && edge.source === node.id) roots.add(edge.target)
+    }
+  }
+  const distance = new Map()
+  const queue = []
+  for (const root of roots) {
+    distance.set(root, 0)
+    queue.push(root)
+  }
+  while (queue.length > 0) {
+    const current = queue.shift()
+    const currentDepth = distance.get(current) ?? 0
+    if (currentDepth >= maxDepth) continue
+    for (const source of reverse.get(current) ?? []) {
+      if (distance.has(source)) continue
+      distance.set(source, currentDepth + 1)
+      queue.push(source)
+    }
+  }
+  const affected = []
+  for (const [id, steps] of distance) {
+    if (steps === 0) continue
+    const affectedNode = nodeById.get(id)
+    if (affectedNode !== undefined) affected.push({ node: affectedNode, distance: steps })
+  }
+  affected.sort((left, right) => left.distance - right.distance
+    || (right.node.connections ?? 0) - (left.node.connections ?? 0)
+    || left.node.label.localeCompare(right.node.label))
+  const clusterNames = new Map((graph.clusters ?? []).map((cluster) => [cluster.id, cluster.name]))
+  const clusters = new Map()
+  const files = new Set()
+  for (const item of affected) {
+    const key = item.node.cluster
+    clusters.set(key, (clusters.get(key) ?? 0) + 1)
+    if (item.node.path) files.add(item.node.path)
+  }
+  return {
+    found: true,
+    node,
+    depth: maxDepth,
+    roots: [...roots],
+    affectedCount: affected.length,
+    affected: affected.slice(0, 200),
+    truncated: affected.length > 200,
+    files: [...files].sort(),
+    clusters: [...clusters.entries()].map(([id, count]) => ({ id, name: clusterNames.get(id) ?? id, count })).sort((left, right) => right.count - left.count),
+  }
+}
+
 export function readGraphSummary(graph) {
   if (graph === null || typeof graph !== 'object') return null
   return {
     project: graph.project,
     stats: graph.stats,
+    git: graph.git,
     clusters: graph.clusters,
     godNodes: graph.godNodes,
     surprisingConnections: graph.surprisingConnections,
